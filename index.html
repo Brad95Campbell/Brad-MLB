@@ -928,7 +928,7 @@
 
   // ── Bookmarklet code ───────────────────────────────────────────────
   // This runs on mlb26.theshow.com, fetches all inventory pages,
-  // then posts them back to this app via window.opener or a BroadcastChannel.
+  // then posts them back to this app via window.opener via postMessage.
   const APP_URL = window.location.href.split('?')[0].replace(/\/$/, '');
 
   const bookmarkletFn = `(function(){
@@ -940,9 +940,9 @@
         .then(function(r){return r.json();});
     }
     function done(inv){
-      var ch=new BroadcastChannel('ds_inventory');
-      ch.postMessage({type:'INVENTORY',inventory:inv});
-      ch.close();
+      var appWin=window.open(APP,'dupeseller');
+      function s(w){try{w.postMessage({type:'DS_INVENTORY',inventory:inv},'*');}catch(e){}}
+      if(appWin){s(appWin);setTimeout(function(){s(appWin);},1000);setTimeout(function(){s(appWin);},2500);}
       alert('⚡ '+inv.length+' cards loaded into Dupe Seller!');
     }
     fetchPage(1).then(function(d){
@@ -976,14 +976,13 @@
     });
   });
 
-  // ── BroadcastChannel receiver ──────────────────────────────────────
-  const channel = new BroadcastChannel('ds_inventory');
-  channel.onmessage = (e) => {
-    if (e.data?.type === 'INVENTORY') {
+  // ── postMessage receiver ──────────────────────────────────────────
+  window.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'DS_INVENTORY' && Array.isArray(e.data.inventory)) {
       inventory = e.data.inventory;
       onInventoryLoaded();
     }
-  };
+  });
 
   // Restore previous dupes from localStorage
   const savedDupes = storageGet(DB_KEY_DUPES);
